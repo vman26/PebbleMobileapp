@@ -60,6 +60,13 @@ internal val TypicalFillColor = Color(0xFFB8D86B)
 internal val TypicalBadgeColor = Color(0xFF8BC34A)
 internal val LightSleepBarColor = Color(0xFF5B9BD5)
 internal val DeepSleepBarColor = Color(0xFF0A1F38)
+internal val EnergyHeaderColor = Color(0xFFC25E00)
+internal val EnergyBgColor = Color(0xFFA64F00)
+internal val EnergyChartColor = Color(0xFFFFC107)
+internal val StressHeaderColor = Color(0xFFB3125C)
+internal val StressBgColor = Color(0xFF960F4D)
+internal val StressChartColor = Color(0xFFFFB3C7)
+
 internal val HRLineColor = Color(0xFFF0437D)
 internal val HRZone1Color = Color(0xFFF0437D)
 internal val HRZone2Color = Color(0xFF179AC6)
@@ -342,25 +349,30 @@ internal fun HRZoneBar(zones: Map<Int, Long>) {
 
 @Composable
 internal fun HRLineChart(hrs: List<Double?>, scrub: ScrubState, tm: androidx.compose.ui.text.TextMeasurer) {
+    val min = hrs.filterNotNull().minOrNull()?.let { (it - 10).coerceAtLeast(0.0) } ?: 40.0
+    val max = hrs.filterNotNull().maxOrNull()?.let { it + 10 } ?: 200.0
+    LineChart(hrs, min, max, HRLineColor, scrub, tm)
+}
+
+@Composable
+internal fun LineChart(values: List<Double?>, min: Double, max: Double, color: Color, scrub: ScrubState, tm: androidx.compose.ui.text.TextMeasurer) {
     val ls = TextStyle(fontSize = 9.sp, color = AxisLabelColor); val si = scrub.scrubIndex
-    Canvas(Modifier.fillMaxWidth().height(160.dp).scrubGesture(hrs.size, scrub)) {
+    Canvas(Modifier.fillMaxWidth().height(160.dp).scrubGesture(values.size, scrub)) {
         val lH = 14.dp.toPx(); val cH = size.height - lH
-        val mn = hrs.filterNotNull().minOrNull()?.let { (it - 10).coerceAtLeast(0.0) } ?: 40.0
-        val mx = hrs.filterNotNull().maxOrNull()?.let { it + 10 } ?: 200.0
-        val rg = (mx - mn).coerceAtLeast(1.0)
+        val rg = (max - min).coerceAtLeast(1.0)
         drawRect(ChartOverlayColor, Offset.Zero, Size(size.width, cH))
-        val sx = size.width / (hrs.size - 1).coerceAtLeast(1)
-        val pts = hrs.mapIndexedNotNull { i, v -> v?.let { Offset(i * sx, cH - ((it - mn) / rg * cH).toFloat()) } }
+        val sx = size.width / (values.size - 1).coerceAtLeast(1)
+        val pts = values.mapIndexedNotNull { i, v -> v?.let { Offset(i * sx, cH - ((it - min) / rg * cH).toFloat()) } }
         if (pts.size >= 2) {
-            drawPath(smoothFilledPath(pts, cH), HRLineColor.copy(alpha = 0.2f))
-            drawPath(smoothLinePath(pts), HRLineColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(smoothFilledPath(pts, cH), color.copy(alpha = 0.2f))
+            drawPath(smoothLinePath(pts), color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
-        if (si != null && si in hrs.indices) {
+        if (si != null && si in values.indices) {
             val x = si * sx; drawLine(ScrubLineColor, Offset(x, 0f), Offset(x, cH), 1.5.dp.toPx())
-            hrs[si]?.let { val y = cH - ((it - mn) / rg * cH).toFloat(); drawCircle(Color.White, 5.dp.toPx(), Offset(x, y)); drawCircle(HRLineColor, 3.5.dp.toPx(), Offset(x, y)) }
+            values[si]?.let { val y = cH - ((it - min) / rg * cH).toFloat(); drawCircle(Color.White, 5.dp.toPx(), Offset(x, y)); drawCircle(color, 3.5.dp.toPx(), Offset(x, y)) }
         }
-        val pointsPerHour = (hrs.size / 24).coerceAtLeast(1)
-        for (i in hrs.indices step pointsPerHour * 6) { drawText(tm.measure("${i / pointsPerHour}", ls), topLeft = Offset(i * sx, cH + 2.dp.toPx())) }
+        val pointsPerHour = (values.size / 24).coerceAtLeast(1)
+        for (i in values.indices step pointsPerHour * 6) { drawText(tm.measure("${i / pointsPerHour}", ls), topLeft = Offset(i * sx, cH + 2.dp.toPx())) }
     }
 }
 
