@@ -86,6 +86,15 @@ import coreapp.pebble.generated.resources.health_resting
 import coreapp.pebble.generated.resources.health_heart_rate
 import coreapp.pebble.generated.resources.health_no_heart_rate
 import coreapp.pebble.generated.resources.health_no_heart_rate_hint
+import coreapp.pebble.generated.resources.health_energy
+import coreapp.pebble.generated.resources.health_no_energy
+import coreapp.pebble.generated.resources.health_stress
+import coreapp.pebble.generated.resources.health_no_stress
+import coreapp.pebble.generated.resources.health_no_stress_hint
+import coreapp.pebble.generated.resources.health_latest
+import coreapp.pebble.generated.resources.health_highest
+import coreapp.pebble.generated.resources.health_lowest
+import coreapp.pebble.generated.resources.health_avg_highest
 import coreapp.pebble.generated.resources.health_no_data_hint
 import coreapp.util.generated.resources.Res as UtilRes
 import coreapp.util.generated.resources.next
@@ -99,6 +108,8 @@ fun HealthScreen(topBarParams: TopBarParams, nav: NavBarNav) {
     val act by vm.activity.collectAsState()
     val slp by vm.sleep.collectAsState()
     val hr by vm.heartRate.collectAsState()
+    val energy by vm.energy.collectAsState()
+    val stress by vm.stress.collectAsState()
     val dl by vm.dateLabel.collectAsState()
     val imperial by vm.imperialUnits.collectAsState()
     val hasHrmWatch by vm.hasHrmWatch.collectAsState()
@@ -121,6 +132,8 @@ fun HealthScreen(topBarParams: TopBarParams, nav: NavBarNav) {
             ActivityCard(act, vm.selectedTimeRange, imperial)
             SleepCard(slp, vm.selectedTimeRange)
             if (hasHrmWatch) HeartRateCard(hr, vm.selectedTimeRange)
+            EnergyCard(energy, vm.selectedTimeRange)
+            if (hasHrmWatch) StressCard(stress, vm.selectedTimeRange)
             TextButton(
                 onClick = {
                     nav.navigateTo(
@@ -381,6 +394,84 @@ private fun HeartRateCard(st: HeartRateUiState, range: HealthTimeRange) {
                 DayScrubStrip(st.restingHRLabels, rhrScrub, tm)
             }
             if (st.zoneMinutes.isNotEmpty()) HRZoneBar(st.zoneMinutes)
+        }
+    }
+}
+
+@Composable
+private fun EnergyCard(st: ScoreUiState, range: HealthTimeRange) {
+    val daily = range == HealthTimeRange.Daily
+    ScoreCard(
+        st = st,
+        range = range,
+        name = stringResource(Res.string.health_energy),
+        label = stringResource(if (daily) Res.string.health_latest else Res.string.health_avg_highest),
+        noData = stringResource(Res.string.health_no_energy),
+        noDataHint = stringResource(Res.string.health_no_data_hint),
+        headerColor = EnergyHeaderColor,
+        bgColor = EnergyBgColor,
+        chartColor = EnergyChartColor,
+    )
+}
+
+@Composable
+private fun StressCard(st: ScoreUiState, range: HealthTimeRange) {
+    val daily = range == HealthTimeRange.Daily
+    ScoreCard(
+        st = st,
+        range = range,
+        name = stringResource(Res.string.health_stress),
+        label = stringResource(if (daily) Res.string.health_latest else Res.string.health_average),
+        noData = stringResource(Res.string.health_no_stress),
+        noDataHint = stringResource(Res.string.health_no_stress_hint),
+        headerColor = StressHeaderColor,
+        bgColor = StressBgColor,
+        chartColor = StressChartColor,
+    )
+}
+
+@Composable
+private fun ScoreCard(
+    st: ScoreUiState,
+    range: HealthTimeRange,
+    name: String,
+    label: String,
+    noData: String,
+    noDataHint: String,
+    headerColor: Color,
+    bgColor: Color,
+    chartColor: Color,
+) {
+    val daily = range == HealthTimeRange.Daily
+    val scrub = rememberScrubState()
+    val idx = scrub.scrubIndex
+    val is24Hour = remember { isLocale24HourFormat() }
+    val scrubbed = idx?.let { if (daily) st.samples.getOrNull(it)?.roundToInt() else st.barValues.getOrNull(it)?.takeIf { v -> v > 0 }?.toInt() }
+    val subtitle = when {
+        idx == null -> ""
+        daily -> stringResource(
+            if (scrubbed != null) Res.string.health_at_time else Res.string.health_no_data_at,
+            formatTimeOfDay(idx / 2, idx % 2 * 30, is24Hour),
+        )
+        else -> st.barLabels.getOrElse(idx) { "" }
+    }
+    val score = scrubbed ?: if (daily) st.latest else st.average
+
+    HealthCard(bgColor) {
+        CardHeader(headerColor, name, label, subtitle, score?.toString() ?: "--")
+        when {
+            st.isLoading -> ChartPlaceholder(stringResource(Res.string.health_loading), "")
+            st.average == null -> ChartPlaceholder(noData, noDataHint)
+            else -> {
+                val tm = rememberTextMeasurer()
+                if (daily) LineChart(st.samples, 0.0, 100.0, chartColor, scrub, tm)
+                else BarChart(st.barValues, st.barLabels, chartColor, scrub, tm, averageLine = st.average.toLong())
+                if (daily) StatsRow(bgColor,
+                    stringResource(Res.string.health_highest) to "${st.highest}",
+                    stringResource(Res.string.health_average) to "${st.average}",
+                    stringResource(Res.string.health_lowest) to "${st.lowest}",
+                )
+            }
         }
     }
 }

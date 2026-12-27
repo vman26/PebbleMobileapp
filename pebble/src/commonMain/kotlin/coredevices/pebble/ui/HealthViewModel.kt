@@ -117,6 +117,10 @@ class HealthViewModel(
     val sleep: StateFlow<SleepUiState> = _sleep.asStateFlow()
     private val _heartRate = MutableStateFlow(HeartRateUiState())
     val heartRate: StateFlow<HeartRateUiState> = _heartRate.asStateFlow()
+    private val _energy = MutableStateFlow(ScoreUiState())
+    val energy: StateFlow<ScoreUiState> = _energy.asStateFlow()
+    private val _stress = MutableStateFlow(ScoreUiState())
+    val stress: StateFlow<ScoreUiState> = _stress.asStateFlow()
     private val _dateLabel = MutableStateFlow("")
     val dateLabel: StateFlow<String> = _dateLabel.asStateFlow()
 
@@ -240,6 +244,9 @@ class HealthViewModel(
             zoneMinutes = zonesD.await(),
             isLoading = false,
         )
+
+        _energy.value = buildDailyScoreState(healthData.mapNotNull { d -> d.energy?.let { d.timestamp to it } }, dayStart)
+        _stress.value = buildDailyScoreState(healthData.mapNotNull { d -> d.stress?.let { d.timestamp to it } }, dayStart)
     }
 
     private suspend fun loadWeekly(startDate: LocalDate, endDate: LocalDate, tz: TimeZone) {
@@ -394,6 +401,7 @@ class HealthViewModel(
         }
         _sleep.value = buildSleepState(stackedSleep, entriesByDay.size.coerceAtLeast(1), sleepEntries, tz)
         _heartRate.value = buildHeartRateState(start, end, dayStarts, dayLabels)
+        loadScores(ordered.map { listOf(it) }, labels)
     }
 
     private suspend fun loadAggregatedMonthly(
@@ -425,6 +433,12 @@ class HealthViewModel(
         }
         _sleep.value = buildSleepState(stackedSleep, entriesByDay.size.coerceAtLeast(1), sleepEntries, tz)
         _heartRate.value = buildHeartRateState(start, end)
+        loadScores(weeks.map { it.second }, labels)
+    }
+
+    private fun loadScores(bars: List<List<DailyMovementAggregate?>>, labels: List<String>) {
+        _energy.value = buildBarScoreState(bars.map { days -> days.mapNotNull { it?.maxEnergy } }, labels)
+        _stress.value = buildBarScoreState(bars.map { days -> days.mapNotNull { it?.averageStress?.roundToInt() } }, labels)
     }
 
 }
