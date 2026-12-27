@@ -696,6 +696,21 @@
     <string name="health_heart_rate">Heart Rate</string>
     <string name="health_no_heart_rate">No heart rate data</string>
     <string name="health_no_heart_rate_hint">Heart rate is measured automatically by your watch</string>
+    <!-- How much energy the wearer has left, as a score from 0 to 100 -->
+    <string name="health_energy">Energy</string>
+    <string name="health_no_energy">No energy data</string>
+    <!-- Score of the wearer's stress, from 0 to 100 -->
+    <string name="health_stress">Stress</string>
+    <string name="health_no_stress">No stress data</string>
+    <string name="health_no_stress_hint">Stress is measured by your watch while you sit still</string>
+    <!-- Most recent score -->
+    <string name="health_latest">Latest</string>
+    <!-- Highest score -->
+    <string name="health_highest">Highest</string>
+    <!-- Lowest score -->
+    <string name="health_lowest">Lowest</string>
+    <!-- Average over days of the highest score of each day -->
+    <string name="health_avg_highest">Avg Highest</string>
     <string name="health_no_data_hint">Wear your watch to start tracking</string>
 
     <!-- Health charts -->

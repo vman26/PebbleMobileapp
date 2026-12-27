@@ -126,7 +126,9 @@ internal interface HealthDao {
             SUM(activeGramCalories) AS activeGramCalories,
             SUM(restingGramCalories) AS restingGramCalories,
             SUM(activeMinutes) AS activeMinutes,
-            SUM(distanceCm) AS distanceCm
+            SUM(distanceCm) AS distanceCm,
+            MAX(energy) AS maxEnergy,
+            AVG(stress) AS averageStress
         FROM health_data
         WHERE timestamp >= :start AND timestamp < :end
         GROUP BY day
@@ -157,7 +159,9 @@ public data class DailyMovementAggregate internal constructor(
     val activeGramCalories: Long?,
     val restingGramCalories: Long?,
     val activeMinutes: Long?,
-    val distanceCm: Long?
+    val distanceCm: Long?,
+    val maxEnergy: Int?,
+    val averageStress: Double?,
 )
 
 internal data class HRZoneCount(
