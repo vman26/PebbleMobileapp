@@ -18,6 +18,8 @@ private val logger = Logger.withTag("HealthDataParser")
  * - Firmware 4.0 (version 7) - adds heart rate data
  * - Firmware 4.1 (version 12) - adds heart rate weight
  * - Firmware 4.3 (version 13) - adds heart rate zone
+ * - Version 14 - adds SpO2
+ * - Version 15 - adds energy and stress
  *
  * @param payload Raw byte array from the watch
  * @param itemSize Size of each data item in bytes
@@ -90,6 +92,8 @@ internal fun parseStepsData(payload: ByteArray, itemSize: UShort): List<HealthDa
             var heartRate = 0
             var heartRateWeight = 0
             var heartRateZone = 0
+            var energy: Int? = null
+            var stress: Int? = null
 
             if (version >= VERSION_FW_3_11) {
                 restingGramCalories = buffer.getUShort().toInt()
@@ -109,6 +113,12 @@ internal fun parseStepsData(payload: ByteArray, itemSize: UShort): List<HealthDa
                 heartRateZone = buffer.getUByte().toInt()
             }
 
+            if (version >= VERSION_ENERGY_STRESS && sampleSize >= VERSION_ENERGY_STRESS_SAMPLE_SIZE) {
+                buffer.getBytes(2) // SpO2
+                energy = buffer.getUByte().toInt().takeIf { it <= MAX_SCORE }
+                stress = buffer.getUByte().toInt().takeIf { it <= MAX_SCORE }
+            }
+
             // Newer versions append fields to each sample
             val unread = sampleSize - (buffer.readPosition - sampleStart)
             if (unread > 0) buffer.getBytes(unread)
@@ -126,7 +136,9 @@ internal fun parseStepsData(payload: ByteArray, itemSize: UShort): List<HealthDa
                     distanceCm = distanceCm,
                     heartRate = heartRate,
                     heartRateZone = heartRateZone,
-                    heartRateWeight = heartRateWeight
+                    heartRateWeight = heartRateWeight,
+                    energy = energy,
+                    stress = stress,
                 )
             )
 
@@ -257,6 +269,10 @@ private val VERSION_FW_4_0: UShort = 7u
 private val VERSION_FW_4_1: UShort = 12u
 private val VERSION_FW_4_3: UShort = 13u
 private const val VERSION_FW_4_3_SAMPLE_SIZE = 16
+private val VERSION_ENERGY_STRESS: UShort = 15u
+private const val VERSION_ENERGY_STRESS_SAMPLE_SIZE = 20
+// Higher values say why there is no score
+private const val MAX_SCORE = 100
 // Firmware static_asserts ALG_DLS_MINUTES_RECORD_VERSION <= 225
 private val MAX_STEP_VERSION: UShort = 225u
 private val SUPPORTED_STEP_VERSIONS = setOf(

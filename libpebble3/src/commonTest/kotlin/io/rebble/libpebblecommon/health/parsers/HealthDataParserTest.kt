@@ -7,7 +7,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class HealthDataParserTest {
-    private fun stepsItem(version: Int, sampleSize: Int, extraSampleBytes: Int, itemSize: Int, recordNum: Int = 2): ByteArray {
+    private fun stepsItem(version: Int, sampleSize: Int, extraSampleBytes: Int, itemSize: Int, recordNum: Int = 2): ByteArray =
+        stepsItem(version, sampleSize, List(2) { UByteArray(extraSampleBytes) { 0xAAu } }, itemSize, recordNum)
+
+    private fun stepsItem(version: Int, sampleSize: Int, extraSamples: List<UByteArray>, itemSize: Int, recordNum: Int = 2): ByteArray {
         val buffer = DataBuffer(itemSize)
         buffer.setEndian(Endian.Little)
         buffer.putUShort(version.toUShort())
@@ -27,7 +30,7 @@ class HealthDataParserTest {
             buffer.putUByte((60 + s).toUByte()) // hr
             buffer.putUShort(1u) // hr weight
             buffer.putUByte(3u) // hr zone
-            repeat(extraSampleBytes) { buffer.putUByte(0xAAu) }
+            extraSamples[s].forEach { buffer.putUByte(it) }
         }
         return buffer.array().toByteArray()
     }
@@ -44,6 +47,30 @@ class HealthDataParserTest {
         assertEquals(listOf(100, 101, 100, 101), records.map { it.steps })
         assertEquals(listOf(60, 61, 60, 61), records.map { it.heartRate })
         assertTrue(records.all { it.heartRateZone == 3 && it.distanceCm == 7000 })
+    }
+
+    @Test
+    fun parsesEnergyAndStress() {
+        val itemSize = 9 + 15 * 20
+        val payload = stepsItem(
+            version = 15, sampleSize = 20, itemSize = itemSize,
+            extraSamples = listOf(ubyteArrayOf(97u, 80u, 64u, 31u), ubyteArrayOf(0u, 0u, 255u, 254u)),
+        )
+
+        val records = parseStepsData(payload, itemSize.toUShort())
+
+        assertEquals(listOf(64, null), records.map { it.energy })
+        assertEquals(listOf(31, null), records.map { it.stress })
+    }
+
+    @Test
+    fun hasNoEnergyAndStressBeforeVersion15() {
+        val itemSize = 9 + 15 * 18
+        val payload = stepsItem(version = 14, sampleSize = 18, extraSampleBytes = 2, itemSize = itemSize)
+
+        val records = parseStepsData(payload, itemSize.toUShort())
+
+        assertTrue(records.all { it.energy == null && it.stress == null })
     }
 
     @Test
